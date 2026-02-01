@@ -1,0 +1,3 @@
+./DATASET/FlatVel-B/data/data50.npy	./DATASET/FlatVel-B/source/source50.npy	./DATASET/FlatVel-B/model/model50.npy
+./DATASET/FlatVel-B/data/data51.npy	./DATASET/FlatVel-B/source/source51.npy	./DATASET/FlatVel-B/model/model51.npy
+./DATASET/FlatVel-B/data/data52.npy	./DATASET/FlatVel-B/source/source52.npy	./DATASET/FlatVel-B/model/model52.npy
