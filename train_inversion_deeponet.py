@@ -254,7 +254,7 @@ def parse_args():
 
     # Model related
     parser.add_argument('--with_source', default=1, type=int, help='data with source or not')  # 1：使用地震频率、水平位置数据   0：不使用
-    parser.add_argument('-m', '--model', default='InversionDeepOnet2', type=str, help='inverse model name')  # 自己定义的模型名
+    parser.add_argument('-m', '--model', default='SGDeepONet', type=str, help='inverse model name')  # 自己定义的模型名
     parser.add_argument('--layer_sizes', type=int, default=[5, 256, 256, 256, 512], help='trunk_net layer sizes')
 
     # Training related

@@ -241,12 +241,12 @@ class InversionDeepOnet(nn.Module):
         return result
 
 
-class InversionDeepOnet2(nn.Module):
+class SGDeepONet(nn.Module):
     def __init__(self, dim1=32, dim2=64, dim3=128, dim4=256, dim5=512, sample_spatial=1.0,
                  layer_sizes_t=[5, 256 ,256, 256, 512], **kwargs):
-        super(InversionDeepOnet2, self).__init__()
+        super(SGDeepONet, self).__init__()
 
-        self.branch = InversionNet_Encoder2(dim1=dim1, dim2=dim2, dim3=dim3, dim4=dim4, dim5=dim5,
+        self.branch = TFEncoder(dim1=dim1, dim2=dim2, dim3=dim3, dim4=dim4, dim5=dim5,
                                             sample_spatial=sample_spatial)
 
         # 全连接神经网络
@@ -482,10 +482,10 @@ class WTConvBlock(nn.Module):
         x = self.act(x)
         return x
 
-class InversionNet_Encoder2(nn.Module):
+class TFEncoder(nn.Module):
     def __init__(self, dim1=32, dim2=64, dim3=128, dim4=256, dim5=512,
                  sample_spatial=1.0, wt_levels=1):
-        super(InversionNet_Encoder2, self).__init__()
+        super(TFEncoder, self).__init__()
 
         # ===== Stage 1 =====
         self.convblock1 = ConvBlock(5, dim1, kernel_size=(7, 1),
@@ -566,7 +566,7 @@ class InversionNet_Encoder2(nn.Module):
 model_dict = {
     'InversionNet': InversionNet,
     'InversionDeepOnet': InversionDeepOnet,
-    'InversionDeepOnet2': InversionDeepOnet2,
+    'SGDeepONet': SGDeepONet,
     'DeepONet': DeepONet,
     'FourierDeeponet': FourierDeeponet,
 }
