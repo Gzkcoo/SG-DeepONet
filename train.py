@@ -24,11 +24,10 @@ def plot_loss():
     global loss_history_val_LOSS
     global loss_history_train_LOSS
 
-    # loss可视化
-    # 绘制loss曲线图
+    # loss
     plt.figure(figsize=(8, 6))
-    plt.plot(range(1, args.epoch+1), loss_history_train_LOSS, label="Train Loss")  # 蓝色圆点线
-    plt.plot(args.epochs, loss_history_val_LOSS, 'ro-', label="Validation Loss")  # 红色圆点线
+    plt.plot(range(1, args.epoch+1), loss_history_train_LOSS, label="Train Loss")
+    plt.plot(args.epochs, loss_history_val_LOSS, 'ro-', label="Validation Loss")
 
     plt.title("Training Loss")
     plt.xlabel("Epoch")
@@ -54,7 +53,7 @@ def train_one_epoch(model, criterion, optimizer, lr_scheduler,
     for data, location, label in dataloader:
         optimizer.zero_grad()
         data, location, label = data.to(device), location.to(device), label.to(device)
-        if with_source == 1:  # 判断是否使用震源频率、水平位置数据
+        if with_source == 1:
             source = torch.cat([location], dim=1)
             output = model(data, source)
         else:
@@ -98,7 +97,7 @@ def evaluate(model, criterion, dataloader, device, with_source):
             data = data.to(device, non_blocking=True)
             location = location.to(device, non_blocking=True)
             label = label.to(device, non_blocking=True)
-            if with_source == 1: # 判断是否使用震源频率、水平位置数据
+            if with_source == 1:
                 source = torch.cat([location], dim=1)
                 output = model(data, source)
             else:
@@ -134,29 +133,25 @@ def train(args):
             print('Unsupported dataset.')
             sys.exit()
 
-    ctx['file_size'] = 500  # 一个.npy文件内有500条数据
-    # 地震观测数据归一化为[-1, 1]，归一化前取值范围为[ctx['data_min'], ctx['data_max']]
+    ctx['file_size'] = 500
     transform_data = Compose([
         T.LogTransform(k=args.k),
         T.MinMaxNormalize(T.log_transform(ctx['data_min'], k=args.k), T.log_transform(ctx['data_max'], k=args.k))
     ])
-    # 震源频率归一化，归一化前取值范围为[5, 25]
     transform_frequency = Compose([
         T.MinMaxNormalize(5, 25)        # frequency
     ])
-    # 震源水平位置归一化，归一化前取值范围为[0, 700]
     transform_location = Compose([
         T.MinMaxNormalize(0, 700)       # location
     ])
-    # 速度图归一化，归一化前取值范围为[ctx['label_min'], ctx['label_max']]
     transform_label = Compose([
         T.MinMaxNormalize(ctx['label_min'], ctx['label_max'])
     ])
 
-    # 输入输出归一化为 [-1, 1]
+    # [-1, 1]
     print('Loading training data')
     dataset_train = LDataset(
-        args.train_anno,  # 训练数据集路径
+        args.train_anno,
         preload=True,
         sample_ratio=1,
         file_size=ctx['file_size'],
@@ -167,7 +162,7 @@ def train(args):
 
     print('Loading validation data')
     dataset_valid = LDataset(
-        args.val_anno,  # 测试数据集路径
+        args.val_anno,
         preload=True,
         sample_ratio=1,
         file_size=ctx['file_size'],
@@ -253,20 +248,20 @@ def parse_args():
     parser.add_argument('-v', '--val_anno', default='flatvel_b_val_L.txt', help='name of val anno')
 
     # Model related
-    parser.add_argument('--with_source', default=1, type=int, help='data with source or not')  # 1：使用地震频率、水平位置数据   0：不使用
-    parser.add_argument('-m', '--model', default='SGDeepONet', type=str, help='inverse model name')  # 自己定义的模型名
+    parser.add_argument('--with_source', default=1, type=int, help='data with source or not')
+    parser.add_argument('-m', '--model', default='SGDeepONet', type=str, help='inverse model name')
     parser.add_argument('--layer_sizes', type=int, default=[5, 256, 256, 256, 512], help='trunk_net layer sizes')
 
     # Training related
     parser.add_argument('-b', '--batch_size', default=64, type=int)
-    parser.add_argument('--lr', default=0.0001, type=float, help='initial learning rate')
+    parser.add_argument('--lr', default=0.001, type=float, help='initial learning rate')
     parser.add_argument('-lm', '--lr_milestones', nargs='+', default=[10], type=int, help='decrease lr on milestones')
     parser.add_argument('--momentum', default=0.9, type=float, help='momentum')
     parser.add_argument('--weight-decay', default=1e-4, type=float, help='weight decay (default: 1e-4)')
     parser.add_argument('--lr-gamma', default=0.9, type=float, help='decrease lr by a factor of lr-gamma')
     parser.add_argument('--lr-warmup-epochs', default=0, type=int, help='number of warmup epochs')
     parser.add_argument('-ep', '--epoch', type=int, default=120, help='epochs in a saved block')
-    parser.add_argument('-j', '--workers', default=1, type=int, help='number of data loading workers (default: 16)')
+    parser.add_argument('-j', '--workers', default=1, type=int, help='number of data loading workers')
     parser.add_argument('--k', default=1, type=float, help='k in log transformation')
     parser.add_argument('--start-epoch', default=0, type=int, help='start epoch')
 

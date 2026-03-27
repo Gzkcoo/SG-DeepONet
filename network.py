@@ -219,11 +219,10 @@ class InversionDeepOnet(nn.Module):
         self.branch = InversionNet_Encoder(dim1=dim1, dim2=dim2, dim3=dim3, dim4=dim4, dim5=dim5,
                                             sample_spatial=sample_spatial)
 
-        # 全连接神经网络
+        # MLP
         self.layer_sizes_t = layer_sizes_t
         self.trunk = Smooth_Net(self.layer_sizes_t)
 
-        # 解码器
         self.decoder = InversionNet_Decoder(dim1=dim1, dim2=dim2, dim3=dim3, dim4=dim4, dim5=dim5,
                                             sample_spatial=sample_spatial)
 
@@ -249,11 +248,10 @@ class SGDeepONet(nn.Module):
         self.branch = TFEncoder(dim1=dim1, dim2=dim2, dim3=dim3, dim4=dim4, dim5=dim5,
                                             sample_spatial=sample_spatial)
 
-        # 全连接神经网络
+        # MLP
         self.layer_sizes_t = layer_sizes_t
         self.trunk = Smooth_Net(self.layer_sizes_t)
 
-        # 解码器
         self.decoder = InversionNet_Decoder(dim1=dim1, dim2=dim2, dim3=dim3, dim4=dim4, dim5=dim5,
                                             sample_spatial=sample_spatial)
 
@@ -301,7 +299,7 @@ class DeepONet(nn.Module):
         x = xm.reshape(-1, 1)
         y = ym.reshape(-1, 1)
         self.xy_coordinate = torch.torch.cat([x, y], dim=1).float()  # (4900, 2)
-        self.xy_coordinate = self.xy_coordinate / length  # 输入转换为（0，1）之间
+        self.xy_coordinate = self.xy_coordinate / length  #  (0，1）
         self.xy_coordinate = self.xy_coordinate.to('cuda')
 
         self.layer_sizes_t = [2, 512, 512, 512]
@@ -340,7 +338,7 @@ class DeepONet(nn.Module):
 class FourierDeeponet(nn.Module):
     def __init__(self, **kwargs):
         super(FourierDeeponet, self).__init__()
-        # 全连接神经网络
+        # MLP
         # two linear transformations to increase the number of channels to C = 64
         self.layer_sizes_b = [5, 32, 64]
         self.branch = Smooth_Net(self.layer_sizes_b)
@@ -506,7 +504,7 @@ class TFEncoder(nn.Module):
                                       padding=(1, 0))
         self.wtblock3 = WTConvBlock(dim2, wt_levels)
 
-        # ===== 后续保持原样 =====
+        # ===== Stage 4 =====
         self.convblock4_1 = ConvBlock(dim2, dim3, kernel_size=(3, 1),
                                       stride=(2, 1), padding=(1, 0))
         self.convblock4_2 = ConvBlock(dim3, dim3, kernel_size=(3, 1),

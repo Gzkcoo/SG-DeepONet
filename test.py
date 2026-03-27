@@ -14,6 +14,7 @@ from torch.utils.data import SequentialSampler
 from torchvision.transforms import Compose
 from dataset import LDataset
 import matplotlib
+import pytorch_ssim
 
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
@@ -64,7 +65,6 @@ def evaluate(model, dataloader, device, with_source, de_transform_label, ctx, pr
 
             label_tensor.append(label)
 
-            # 是否使用震源频率、水平位置数据
             if with_source == 1:
                 source = torch.cat([location], dim=1)
                 pred = model(data, source)
@@ -75,21 +75,20 @@ def evaluate(model, dataloader, device, with_source, de_transform_label, ctx, pr
 
     label_t, pred_t = torch.cat(label_tensor), torch.cat(label_pred_tensor)
 
-    # 可视化展示
+    p = l2_relative_loss(label_t, pred_t)
+    l1 = nn.L1Loss()
+    l2 = nn.MSELoss()
+    print(f'MAE: {l1(label_t, pred_t)}')
+    print(f'MSE: {l2(label_t, pred_t)}')
+    ssim_loss = pytorch_ssim.SSIM(window_size=11)
+    print(f'SSIM: {ssim_loss(label_t / 2 + 0.5, pred_t / 2 + 0.5)}')  # (-1, 1) to (0, 1)
+    print(f'MAE: {torch.mean(p)}')
+
+    # visual
     sample_label, sample_pred = label_tensor[3], label_pred_tensor[3]
     sample_label_np = T.tonumpy_denormalize(sample_label, ctx['label_min'], ctx['label_max'], exp=False)
     sample_pred_np = T.tonumpy_denormalize(sample_pred, ctx['label_min'], ctx['label_max'], exp=False)
     plot_velocity(sample_pred_np[0][0], sample_label_np[0][0], os.path.join('./test_vis_result', prefix, 'velocity.png'))
-    if prefix == 'base':
-        p = 'Original DeepONet'
-    else:
-        p = 'Inversion-DeepONet(ours)'
-    print(f"---------{p}---------")
-    value = torch.mean(l2_relative_loss(label_t, pred_t))
-    print(f'L2 relative error: {value}')
-    percent = (1 - value.item()) * 100
-    print(f'Accuracy: {percent:.2f}%')
-    return percent
 
 
 def run(args):
@@ -105,29 +104,24 @@ def run(args):
             print('Unsupported dataset.')
             sys.exit()
 
-    ctx['file_size'] = 500     # 一个.npy文件内有500条数据
-    # 地震观测数据归一化为[-1, 1]，归一化前取值范围为[ctx['data_min'], ctx['data_max']]
+    ctx['file_size'] = 500
     transform_data = Compose([
         T.LogTransform(k=args.k),
         T.MinMaxNormalize(T.log_transform(ctx['data_min'], k=args.k), T.log_transform(ctx['data_max'], k=1))
     ])
-    # 震源水平位置归一化，归一化前取值范围为[0, 700]
     transform_location = Compose([
         T.MinMaxNormalize(0, 700)
     ])
-    # 速度图归一化，归一化前取值范围为[ctx['label_min'], ctx['label_max']]
     transform_label = Compose([
         T.MinMaxNormalize(ctx['label_min'], ctx['label_max'])
     ])
-    # 归一化的速度图最终需要转换为真实值
     de_transform_label = Compose([
-        T.MinMaxDeNormalize(ctx['label_min'], ctx['label_max'])  # 所选velocity model的最大值最小值
+        T.MinMaxDeNormalize(ctx['label_min'], ctx['label_max'])
     ])
-
 
     print('Loading validation data')
     dataset_valid = LDataset(
-        args.val_anno,  # 测试数据集路径
+        args.val_anno,
         preload=True,
         sample_ratio=1,
         file_size=ctx['file_size'],
@@ -147,29 +141,22 @@ def run(args):
     if args.model not in network.model_dict:
         print('Unsupported model.')
         sys.exit()
-    model_base = network.model_dict['DeepONet']().to(args.device)
-    model_inversion_deeponet = network.model_dict['InversionDeepOnet']().to(args.device)
 
-
-    if args.resume_base:
-        print("Loading Original DeepONet checkpoint path: " + args.resume_base)
-        checkpoint = torch.load(args.resume_base, map_location='cpu')
-        model_base.load_state_dict(network.replace_legacy(checkpoint['model']))
-        print('Loaded Original DeepONet checkpoint.')
+    model = network.model_dict[args.model]().to(args.device)
 
     if args.resume_our:
-        print("Loading Inversion-DeepONet(ours) checkpoint path: " + args.resume_our)
+        print("Loading checkpoint path: " + args.resume_our)
         checkpoint = torch.load(args.resume_our, map_location='cpu')
-        model_inversion_deeponet.load_state_dict(network.replace_legacy(checkpoint['model']))
-        print('Loaded Inversion-DeepONet checkpoint.')
+        model.load_state_dict(network.replace_legacy(checkpoint['model']))
+        print('Loaded checkpoint.')
 
     print('Start testing')
-    p1 = evaluate(model_base, dataloader_valid, args.device, 0,
-                  de_transform_label, ctx, prefix='base')
-    p2 = evaluate(model_inversion_deeponet, dataloader_valid, args.device, 1,
+    # p1 = evaluate(model_base, dataloader_valid, args.device, 0,
+    #               de_transform_label, ctx, prefix='base')
+    evaluate(model, dataloader_valid, args.device, 1,
                   de_transform_label, ctx, prefix='our')
-    print(f"Accuracy improvement: {abs(p1 - p2) / p1 * 100:.2f}%")
-    print("Visualization results are saved at: ./test_vis_result")
+    # print(f"Accuracy improvement: {abs(p1 - p2) / p1 * 100:.2f}%")
+    # print("Visualization results are saved at: ./test_vis_result")
 
 
 def parse_args():
@@ -184,18 +171,17 @@ def parse_args():
     parser.add_argument('-v', '--val_anno', default='flatvel_b_val_L.txt', help='name of val anno')
 
     # Model related
-    parser.add_argument('-m', '--model', default='InversionDeepOnet', type=str, help='inverse model name')   # 自己定义的模型名
+    parser.add_argument('-m', '--model', default='SGDeepONet', type=str, help='inverse model name')
 
     # Test related
     parser.add_argument('-b', '--batch_size', default=128, type=int)
-    parser.add_argument('-j', '--workers', default=1, type=int, help='number of data loading workers (default: 16)')
+    parser.add_argument('-j', '--workers', default=1, type=int, help='number of data loading workers')
     parser.add_argument('--k', default=1, type=float, help='k in log transformation')
-    parser.add_argument('-rb', '--resume_base', default='./trained_models/base/testing/checkpoint.pth', help='resume from checkpoint')
     parser.add_argument('-ro', '--resume_our', default='./trained_models/our/testing/checkpoint.pth', help='resume from checkpoint')
 
     args = parser.parse_args()
 
-    args.val_anno = os.path.join(args.anno_path, args.val_anno)  # 测试数据集的路径
+    args.val_anno = os.path.join(args.anno_path, args.val_anno)
 
     return args
 
